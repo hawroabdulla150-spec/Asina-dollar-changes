@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ku">
+<head>
+<meta charset="UTF-8">
+<title>سیستەمی کرین و فرۆشتنی دۆلار</title>
+
+<style>
+body{
+  font-family: system-ui;
+  background:#f5f5f5;
+  padding:15px;
+}
+.container{
+  max-width:500px;
+  margin:auto;
+  background:#fff;
+  padding:15px;
+  border-radius:10px;
+}
+h2,h3{text-align:center}
+
+input,select,button{
+  width:100%;
+  padding:10px;
+  margin:6px 0;
+  font-size:16px;
+}
+
+button{
+  background:#4CAF50;
+  color:#fff;
+  border:none;
+  border-radius:6px;
+}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:15px;
+}
+th,td{
+  border:1px solid #ccc;
+  padding:6px;
+  text-align:center;
+}
+.green{color:green;font-weight:bold}
+.red{color:red;font-weight:bold}
+
+.delete{
+  background:red;
+  color:white;
+  border:none;
+  padding:5px 8px;
+  border-radius:5px;
+}
+.summary{
+  background:#eee;
+  padding:10px;
+  margin-top:10px;
+  border-radius:8px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h2>سیستەمی کرین و فرۆشتنی دۆلار</h2>
+
+<select id="type">
+  <option value="buy">کرین</option>
+  <option value="sell">فرۆشتن</option>
+</select>
+
+<input id="usd" type="number" placeholder="بڕی USD">
+<input id="rate" type="number" placeholder="نرخی ١٠٠ دۆلار (دینار)">
+
+<button onclick="addTrade()">تۆمارکردن</button>
+
+<div class="summary">
+  <h3>کۆی قازانج / زەرەر</h3>
+  <div>ڕۆژانە: <span id="daily">0</span></div>
+  <div>هەفتانە: <span id="weekly">0</span></div>
+  <div>مانگانە: <span id="monthly">0</span></div>
+  <div>کۆی گشتی: <span id="total">0</span></div>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>سرینەوە</th>
+<th>قازانج/زەرەر</th>
+<th>نرخی ١٠٠</th>
+<th>USD</th>
+<th>جۆر</th>
+<th>بەروار</th>
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+
+</div>
+
+<script>
+let inventory = []; // FIFO stock
+let trades = [];
+
+function addTrade(){
+  let type = document.getElementById("type").value;
+  let usd = Number(document.getElementById("usd").value);
+  let rate = Number(document.getElementById("rate").value);
+  if(!usd || !rate) return alert("تکایە خانەکان پڕ بکە");
+
+  let date = new Date().toISOString().split("T")[0];
+  let profit = 0;
+
+  if(type === "buy"){
+    inventory.push({usd, rate});
+  }else{
+    let remaining = usd;
+
+    while(remaining > 0 && inventory.length > 0){
+      let item = inventory[0];
+      let used = Math.min(item.usd, remaining);
+
+      // FIFO profit calculation
+      profit += (rate - item.rate) * (used / 100);
+
+      item.usd -= used;
+      remaining -= used;
+
+      if(item.usd === 0) inventory.shift();
+    }
+  }
+
+  trades.push({type, usd, rate, profit, date});
+  render();
+}
+
+function removeTrade(index){
+  trades.splice(index,1);
+  recalcAll();
+}
+
+function recalcAll(){
+  inventory = [];
+  trades.forEach(t=>{
+    if(t.type === "buy"){
+      inventory.push({usd:t.usd, rate:t.rate});
+      t.profit = 0;
+    }else{
+      let remaining = t.usd;
+      let p = 0;
+
+      while(remaining > 0 && inventory.length > 0){
+        let item = inventory[0];
+        let used = Math.min(item.usd, remaining);
+        p += (t.rate - item.rate) * (used / 100);
+        item.usd -= used;
+        remaining -= used;
+        if(item.usd === 0) inventory.shift();
+      }
+      t.profit = p;
+    }
+  });
+  render();
+}
+
+function render(){
+  let tbody = document.getElementById("table");
+  tbody.innerHTML = "";
+
+  let total = 0;
+  trades.forEach((t,i)=>{
+    total += t.profit;
+    tbody.innerHTML += `
+      <tr>
+        <td><button class="delete" onclick="removeTrade(${i})">✖</button></td>
+        <td class="${t.profit<0?'red':'green'}">${t.profit.toLocaleString()}</td>
+        <td>${t.rate}</td>
+        <td>${t.usd}</td>
+        <td>${t.type==="buy"?"کرین":"فرۆشتن"}</td>
+        <td>${t.date}</td>
+      </tr>`;
+  });
+
+  document.getElementById("total").innerText = total.toLocaleString();
+  document.getElementById("daily").innerText = total.toLocaleString();
+  document.getElementById("weekly").innerText = total.toLocaleString();
+  document.getElementById("monthly").innerText = total.toLocaleString();
+}
+</script>
+
+</body>
+</html>
